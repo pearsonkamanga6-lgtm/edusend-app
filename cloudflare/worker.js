@@ -305,22 +305,77 @@ export default {
           }
           if (!admin) return jsonResp(401, { error: 'Invalid email or passcode' });
           const token = signToken(cfg, { ...admin, purpose: 'admin', exp: Date.now() + 1000 * 60 * 60 * 24 * 7 });
-          return jsonResp(200, { token, admin });
+          return jsonResp(200, { token, user: admin, admin });
         }
         const admin = requireAdmin(cfg, request);
-        if (request.method === 'GET' && pathname === '/api/admin/me') return jsonResp(200, { admin });
+        if (request.method === 'GET' && pathname === '/api/admin/me') return jsonResp(200, { user: admin, admin });
         if (request.method === 'GET' && pathname === '/api/admin/overview') {
-          const snapshots = cfg.sbOn ? await sbFetch(cfg, 'edusend_class_snapshots?select=*&order=submitted_at.desc') : [];
-          return jsonResp(200, { snapshots, admin });
+          const raw = cfg.sbOn ? await sbFetch(cfg, 'edusend_class_snapshots?select=*&order=submitted_at.desc') : [];
+          const snapshots = (Array.isArray(raw) ? raw : []).map(r => ({
+            ...r,
+            total_pupils: Number(r.total_pupils ?? r.pupil_count ?? 0),
+            completed_count: Number(r.completed_count ?? 0),
+            proceed_count: Number(r.proceed_count ?? 0),
+            repeat_count: Number(r.repeat_count ?? 0)
+          }));
+          const totals = {
+            totalClasses: snapshots.length,
+            totalPupils: snapshots.reduce((a, r) => a + r.total_pupils, 0),
+            totalProceed: snapshots.reduce((a, r) => a + r.proceed_count, 0),
+            totalRepeat: snapshots.reduce((a, r) => a + r.repeat_count, 0)
+          };
+          return jsonResp(200, { snapshots, totals, supabaseEnabled: cfg.sbOn, user: admin, admin });
         }
         if (request.method === 'GET' && pathname === '/api/admin/workspace') {
-          const wk = String(url.searchParams.get('workspaceKey') || '').trim();
-          const sk = String(url.searchParams.get('snapshotKey') || wk).trim();
-          if (!wk) return jsonResp(400, { error: 'Missing workspaceKey' });
-          const rows = await sbFetch(cfg, `edusend_workspaces?workspace_key=eq.${encodeURIComponent(sk)}&select=*`);
-          const rec = Array.isArray(rows) ? rows[0] : null;
+          const wk = String(url.searchParams.get('workspaceKey') || url.searchParams.get('key') || '').trim();
+          const sk = String(url.searchParams.get('snapshotKey') || '').trim();
+          if (!wk && !sk) return jsonResp(400, { error: 'Missing workspaceKey' });
+          let rec = null, usedFallback = false, lookupKey = sk || wk;
+          if (sk) {
+            const rows = await sbFetch(cfg, `edusend_workspaces?workspace_key=eq.${encodeURIComponent(sk)}&select=*`);
+            rec = Array.isArray(rows) ? rows[0] : null;
+          }
+          if ((!rec || !rec.data) && wk && wk !== sk) {
+            const rows = await sbFetch(cfg, `edusend_workspaces?workspace_key=eq.${encodeURIComponent(wk)}&select=*`);
+            rec = Array.isArray(rows) ? rows[0] : null;
+            if (rec && rec.data) { usedFallback = Boolean(sk); lookupKey = wk; }
+          }
           if (!rec || !rec.data) return jsonResp(404, { error: 'Workspace not found in Supabase' });
-          return jsonResp(200, { workspaceKey: wk, snapshotKey: sk, data: rec.data });
+          return jsonResp(200, {
+            workspace_key: lookupKey,
+            device_workspace_key: wk || lookupKey,
+            snapshot_key: sk || lookupKey,
+            workspaceKey: wk || lookupKey,
+            snapshotKey: sk || lookupKey,
+            usedFallback,
+            data: rec.data
+          });
+        }
+        if (request.method === 'PUT' && pathname === '/api/admin/workspace/marks') {
+          if (!admin.canEdit && admin.role !== 'owner') return jsonResp(403, { error: 'Forbidden' });
+          const b = await request.json().catch(() => ({}));
+          const wk = String(b.workspaceKey || '').trim();
+          if (!wk) return jsonResp(400, { error: 'Missing workspaceKey' });
+          const db = await getWorkspace(cfg, wk);
+          const asmtId = String(b.assessmentId || (ctx(db).userAssessment(ctx(db).standaloneUser().id)?.id || '')).trim();
+          for (const r of (Array.isArray(b.rows) ? b.rows : [])) {
+            if (!r.pupilId || !r.subjectId || !asmtId) continue;
+            db.marks[`${asmtId}:${r.pupilId}:${r.subjectId}`] = cleanMark(r.mark);
+          }
+          await saveWorkspace(cfg, wk, db);
+          return jsonResp(200, { saved: true });
+        }
+        if (request.method === 'PUT' && pathname === '/api/admin/workspace/comment') {
+          if (!admin.canEdit && admin.role !== 'owner') return jsonResp(403, { error: 'Forbidden' });
+          const b = await request.json().catch(() => ({}));
+          const wk = String(b.workspaceKey || '').trim();
+          if (!wk || !b.pupilId) return jsonResp(400, { error: 'Missing workspaceKey or pupilId' });
+          const db = await getWorkspace(cfg, wk);
+          const asmtId = String(b.assessmentId || (ctx(db).userAssessment(ctx(db).standaloneUser().id)?.id || '')).trim();
+          const p = (db.pupils || []).find(x => x.id === b.pupilId);
+          if (p && asmtId) { p.comments = p.comments || {}; p.comments[asmtId] = String(b.comment || ''); }
+          await saveWorkspace(cfg, wk, db);
+          return jsonResp(200, { saved: true });
         }
         if (request.method === 'POST' && pathname === '/api/admin/restore-link') {
           if (!admin.canEdit && admin.role !== 'owner') return jsonResp(403, { error: 'Forbidden' });
@@ -345,6 +400,12 @@ export default {
           const body = { email: e, display_name: name, can_edit: Boolean(b.canEdit), active: b.active !== false, passcode_hash: String(b.passcode || '').trim() ? hashPasscode(String(b.passcode).trim()) : row.passcode_hash };
           const res = await sbFetch(cfg, 'edusend_guidance_users?on_conflict=email', { method: 'POST', headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify([body]) });
           return jsonResp(200, { user: Array.isArray(res) ? res[0] : res });
+        }
+        const gDel = pathname.match(/^\/api\/admin\/guidance-users\/([^/]+)$/);
+        if (gDel && request.method === 'DELETE') {
+          if (admin.role !== 'owner') return jsonResp(403, { error: 'Owner only' });
+          await sbFetch(cfg, `edusend_guidance_users?id=eq.${encodeURIComponent(decodeURIComponent(gDel[1]))}`, { method: 'DELETE' });
+          return jsonResp(200, { deleted: true });
         }
         if (request.method === 'DELETE' && pathname === '/api/admin/snapshot') {
           if (admin.role !== 'owner') return jsonResp(403, { error: 'Owner only' });
