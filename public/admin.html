@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b2f6b">
+<title>EduSend Admin — Owner & Guidance Portal</title>
+<style>
+  :root{--navy:#0b2f6b;--blue:#174c9b;--bg:#f4f7fb;--ink:#172033;--muted:#64748b;--line:#dbe4ef;--green:#166534;--greenBg:#ecfdf3;--red:#991b1b;--redBg:#fef2f2}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--navy);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  header h1{margin:0;font-size:18px;display:flex;align-items:center;gap:8px}
+  header a,header button{color:#fff;background:#ffffff1f;border:1px solid #ffffff33;border-radius:10px;padding:7px 12px;font-weight:700;text-decoration:none;cursor:pointer;font-size:13px}
+  main{max-width:1180px;margin:0 auto;padding:16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 2px 10px #0b2f6b0a}
+  .login-wrap{max-width:420px;margin:48px auto}
+  label{display:grid;gap:6px;font-size:13px;font-weight:700;color:#334155;margin-bottom:12px}
+  input,select,textarea{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:#fff}
+  button.btn{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;font-size:14px}
+  .primary{background:var(--navy);color:#fff}
+  .ghost{background:#fff;border:1px solid var(--line);color:var(--navy)}
+  .wa{background:#16a34a;color:#fff}
+  .restore{background:#0284c7;color:#fff}
+  .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:100}
+  .modal-card{background:#fff;border-radius:16px;padding:20px;max-width:460px;width:100%;box-shadow:0 20px 48px rgba(15,23,42,.25)}
+  .danger{background:#fee2e2;color:var(--red)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
+  .kpi b{display:block;font-size:26px;color:var(--navy)}
+  .kpi span{font-size:12px;color:var(--muted);font-weight:600}
+  .kpi.proceed b{color:var(--green)}
+  .kpi.repeat b{color:var(--red)}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  .toolbar input{flex:1;min-width:180px}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer}
+  .tabs button.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#eef4ff;color:#1e3a8a;font-size:12px;white-space:nowrap}
+  .cls-list{display:grid;gap:10px}
+  .cls-card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff}
+  .cls-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .cls-stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:12px}
+  .stat-chip{background:#f1f5f9;color:#1e293b;border:1px solid #e2e8f0;border-radius:999px;padding:3px 9px;font-weight:700}
+  .act-row{display:flex;gap:6px;flex-wrap:nowrap;align-items:center}
+  .act-row .btn{padding:6px 9px;font-size:12px}
+  .pill{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap}
+  .pill.proceed{background:var(--greenBg);color:var(--green);border:1px solid #bbf7d0}
+  .pill.repeat{background:var(--redBg);color:var(--red);border:1px solid #fecaca}
+  .pill.pending{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa}
+  .mark-input{width:64px;padding:6px;text-align:center;font-size:13px}
+  .err{color:var(--red);font-size:13px;font-weight:700;margin:8px 0}
+  .ok{color:var(--green);font-size:13px;font-weight:700;margin:8px 0}
+  .muted{color:var(--muted);font-size:12px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:720px){.kpis{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>EduSend Admin Portal <span id="roleBadge" style="font-size:12px;font-weight:600;opacity:.85"></span></h1>
+  <div style="display:flex;gap:8px;align-items:center">
+    <a href="/">← Back to App</a>
+    <button id="logoutBtn" style="display:none">Sign out</button>
+  </div>
+</header>
+<main id="app"></main>
+<script>
+const app = document.getElementById('app');
+const roleBadge = document.getElementById('roleBadge');
+const logoutBtn = document.getElementById('logoutBtn');
+const TOKEN_KEY = 'edusend_admin_token';
+let session = null;
+let activeTab = 'overview';
+let overviewData = null;
+
+function esc(s){return String(s??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
+function slug(s){return String(s||'class').trim().replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'class';}
+function getToken(){try{return localStorage.getItem(TOKEN_KEY)||'';}catch{return '';}}
+function setToken(t){try{if(t)localStorage.setItem(TOKEN_KEY,t);else localStorage.removeItem(TOKEN_KEY);}catch{}}
+async function api(url, opts={}){
+  const headers={'Content-Type':'application/json',...(opts.headers||{})};
+  const tok=getToken();
+  if(tok) headers['Authorization']='Bearer '+tok;
+  const res=await fetch(url,{...opts,headers,cache:'no-store'});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error||('Request failed ('+res.status+')'));
+  return data;
+}
+logoutBtn.onclick=()=>{setToken('');session=null;renderLogin();};
+
+window.downloadBackup=async encodedKey=>{
+  const key=decodeURIComponent(encodedKey);
+  try{
+    const rec=await api('/api/admin/workspace?key='+encodeURIComponent(key));
+    const db=rec.data||{};
+    const cls=(db.classes||[])[0]||{};
+    const payload={appVersion:'3.1.22',exportedAt:new Date().toISOString(),data:db};
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=`EduSend_${slug(cls.name||'class')}_${slug(cls.teacherName||'teacher')}_backup.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }catch(err){alert('Could not download backup: '+err.message);}
+};
+
+window.sendToTeacherWhatsApp=async encodedKey=>{
+  const key=decodeURIComponent(encodedKey);
+  try{
+    const rec=await api('/api/admin/workspace?key='+encodeURIComponent(key));
+    const db=rec.data||{};
+    const cls=(db.classes||[])[0]||{};
+    const pupils=(db.pupils||[]).filter(p=>p.classId===cls.id&&p.active!==false).length;
+    const msg=[
+      `Hello ${cls.teacherName||'Teacher'},`,
+      `Your EduSend class data for ${cls.name||'your class'} (${cls.term||''} ${cls.academicYear||''}) is safely backed up (${pupils} pupils).`,
+      ``,
+      `1) If you are using the SAME phone & browser (Chrome or Safari), just open:`,
+      `https://edu-app-1-kxlt.onrender.com`,
+      `Your saved marks will restore automatically.`,
+      ``,
+      `2) If you switched to a NEW phone/browser, import the backup JSON file I am sending you in this chat.`
+    ].join('\n');
+    window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank','noopener');
+  }catch(err){alert('Could not prepare WhatsApp message: '+err.message);}
+};
+
+
+window.restoreDataToPhone=async (encodedKey, classLabel, teacherLabel)=>{
+  const key=decodeURIComponent(encodedKey);
+  try{
+    await api('/api/admin/restore-link',{method:'POST',body:JSON.stringify({workspaceKey:key})});
+    let banner=document.getElementById('adminRestoreBanner');
+    if(!banner){
+      banner=document.createElement('div');
+      banner.id='adminRestoreBanner';
+      banner.style.cssText='background:#ecfdf3;color:#166534;border:1px solid #bbf7d0;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:10px';
+      app.prepend(banner);
+    }
+    banner.innerHTML=`<span>✓ Restored <b>${esc(classLabel||'Class')}</b> (${esc(teacherLabel||'Teacher')}). Their phone will load all saved pupils and marks automatically when they open EduSend.</span><button type="button" class="btn ghost" style="padding:4px 10px;font-size:12px" onclick="this.parentElement.remove()">OK</button>`;
+    window.scrollTo({top:0,behavior:'smooth'});
+  }catch(err){alert('Could not restore data: '+err.message);}
+};
+
+function renderLogin(msg=''){
+  logoutBtn.style.display='none';
+  roleBadge.textContent='';
+  app.innerHTML=`<div class="card login-wrap">
+    <h2 style="margin:0 0 6px;color:var(--navy)">${new URLSearchParams(location.search).get('role')==='guidance'?'Guidance Teacher Sign In':new URLSearchParams(location.search).get('role')==='owner'?'Admin (Owner) Sign In':'Owner &amp; Guidance Sign In'}</h2>
+    <p class="muted" style="margin:0 0 16px">Sign in to view synced classes, Proceed vs Repeat counts, correct reports, and send backups back to teachers.</p>
+    <form id="loginForm">
+      <label>Email<input id="email" type="email" autocomplete="username" required placeholder="pearsonkamanga6@gmail.com"></label>
+      <label>Passcode<input id="passcode" type="password" autocomplete="current-password" required placeholder="Enter your passcode"></label>
+      ${msg?`<div class="err">${esc(msg)}</div>`:''}
+      <button class="btn primary" style="width:100%" type="submit">Sign In</button>
+    </form>
+  </div>`;
+  document.getElementById('loginForm').onsubmit=async e=>{
+    e.preventDefault();
+    try{
+      const r=await api('/api/admin/login',{method:'POST',body:JSON.stringify({email:document.getElementById('email').value,passcode:document.getElementById('passcode').value})});
+      setToken(r.token);
+      session=r.user;
+      loadDashboard();
+    }catch(err){renderLogin(err.message);}
+  };
+}
+
+async function loadDashboard(){
+  logoutBtn.style.display='inline-block';
+  roleBadge.textContent=`• ${session.role==='owner'?'Owner':'Guidance'}${session.canEdit?' (Edit)':' (View Only)'}`;
+  app.innerHTML='<div class="card">Loading synced classes…</div>';
+  try{
+    overviewData=await api('/api/admin/overview');
+    renderShell();
+  }catch(err){
+    if(/unauthori/i.test(err.message)){setToken('');renderLogin('Session expired. Please sign in again.');return;}
+    app.innerHTML=`<div class="card"><div class="err">${esc(err.message)}</div><button class="btn ghost" onclick="loadDashboard()">Retry</button></div>`;
+  }
+}
+
+function renderShell(){
+  const isOwner=session.role==='owner';
+  const tabsHtml=`<div class="tabs">
+    <button class="${activeTab==='overview'?'active':''}" onclick="switchTab('overview')">Classes &amp; Stats</button>
+    ${isOwner?`<button class="${activeTab==='guidance'?'active':''}" onclick="switchTab('guidance')">Guidance Team</button>`:''}
+  </div>`;
+  if(activeTab==='overview') renderOverview(tabsHtml);
+  else if(activeTab==='guidance'&&isOwner) renderGuidance(tabsHtml);
+}
+window.switchTab=t=>{activeTab=t;renderShell();};
+
+function renderOverview(tabsHtml){
+  const rows=overviewData.snapshots||[];
+  const t=overviewData.totals||{};
+  app.innerHTML=`${tabsHtml}
+  ${!overviewData.supabaseEnabled?'<div class="card"><div class="err">Supabase environment variables are not configured on this server yet.</div></div>':''}
+  <div class="kpis">
+    <div class="kpi"><b>${t.totalClasses||0}</b><span>Classes Synced</span></div>
+    <div class="kpi"><b>${t.totalPupils||0}</b><span>Total Pupils</span></div>
+    <div class="kpi proceed"><b>${t.totalProceed||0}</b><span>Proceed (Term 3 EoT)</span></div>
+    <div class="kpi repeat"><b>${t.totalRepeat||0}</b><span>Repeat (Term 3 EoT)</span></div>
+  </div>
+  <div class="card">
+    <div class="toolbar">
+      <input id="q" placeholder="Search class, school, teacher, term, or assessment…">
+      <button class="btn ghost" onclick="loadDashboard()">Refresh</button>
+    </div>
+    <div id="snapRows" class="cls-list"></div>
+    ${rows.length?'':'<p class="muted" style="margin:12px 0 0">No classes have synced yet. Once teachers open EduSend online on v3.1.22, their classes will appear here automatically.</p>'}
+  </div>`;
+  const draw=filter=>{
+    const f=String(filter||'').trim().toLowerCase();
+    const list=rows.filter(r=>!f||[r.class_name,r.school_name,r.teacher_name,r.term,r.academic_year,r.assessment_name].join(' ').toLowerCase().includes(f));
+    document.getElementById('snapRows').innerHTML=list.map(r=>{
+      const ek=encodeURIComponent(r.workspace_key);
+      return `<div class="cls-card">
+        <div class="cls-top">
+          <div>
+            <div style="font-size:15px;font-weight:800;color:var(--navy)">${esc(r.class_name||'Untitled class')} <span style="font-weight:600;color:var(--muted);font-size:12px">${esc(r.school_name?'• '+r.school_name:'')}</span></div>
+            <div class="muted">${esc(r.teacher_name||'No teacher name')} • ${esc(r.term||'—')} ${esc(r.academic_year||'')} • ${esc(r.assessment_name||'—')}</div>
+          </div>
+          <div class="muted">${new Date(r.submitted_at).toLocaleString()}</div>
+        </div>
+        <div class="cls-stats">
+          <span class="stat-chip">Pupils: ${r.total_pupils}</span>
+          <span class="stat-chip">Done: ${r.completed_count}/${r.total_pupils}</span>
+          <span class="pill proceed">Proceed: ${r.proceed_count}</span>
+          <span class="pill repeat">Repeat: ${r.repeat_count}</span>
+        </div>
+        <div class="act-row" style="flex-wrap:wrap">
+          <button class="btn primary" onclick="openWorkspace('${ek}','${encodeURIComponent(r.snapshot_key||'')}','${esc(r.class_name||'')}')">${session.canEdit?'Open':'View'}</button>
+          ${session.canEdit?`<button class="btn restore" onclick="restoreDataToPhone('${ek}','${esc(r.class_name||'Class')}','${esc(r.teacher_name||'Teacher')}')" title="Restore data back to teacher's phone">Restore Data</button>`:''}
+          <button class="btn ghost" onclick="downloadBackup('${ek}')" title="Download backup JSON">Backup</button>
+          <button class="btn wa" onclick="sendToTeacherWhatsApp('${ek}')" title="Send instructions via WhatsApp">WhatsApp</button>
+          ${session.role==='owner'?`<button class="btn danger" onclick="deleteSnapshotCard('${encodeURIComponent(r.snapshot_key||'')}','${esc(r.class_name||'Untitled class')}','${esc(r.teacher_name||'')}')" title="Remove test or unofficial data">Delete</button>`:''}
+        </div>
+      </div>`;
+    }).join('')||'<p class="muted">No matching classes found.</p>';
+  };
+  draw('');
+  document.getElementById('q').oninput=e=>draw(e.target.value);
+}
+
+
+async function ensureAdminPdf(){
+  if(window.jspdf?.jsPDF)return window.jspdf.jsPDF;
+  await new Promise((ok,fail)=>{
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload=ok;
+    s.onerror=()=>fail(new Error('Could not load PDF library. Check internet connection.'));
+    document.head.appendChild(s);
+  });
+  return window.jspdf.jsPDF;
+}
+function normZmPhone(v){let x=String(v||'').replace(/\D/g,'');if(x.startsWith('00'))x=x.slice(2);if(x.startsWith('0'))x='260'+x.slice(1);return x;}
+function adminGrade(isCBC,m){
+  const n=Number(m);
+  if(isCBC){const g=n>=70?1:n>=60?2:n>=50?3:n>=40?4:5;return{g,r:['','OUTSTANDING','ADVANCED','BASIC','SATISFACTORY','UNSATISFACTORY'][g]};}
+  const g=n>=75?1:n>=70?2:n>=65?3:n>=60?4:n>=55?5:n>=50?6:n>=45?7:n>=40?8:9;
+  return{g,r:g===1?'EXCELLENT':g===2?'VERY GOOD':g<=4?'GOOD':g<=6?'SATISFACTORY':g<=8?'FAIR':'FAIL'};
+}
+function drawAdminReportPage(doc,db,cls,assessment,subjects,p){
+  const W=doc.internal.pageSize.getWidth(),marks=db.marks||{},isCBC=cls.gradingSystem==='CBC';
+  const isPromo=String(cls.term||'').trim()==='Term 3'&&String(assessment.name||'').trim()==='End of Term Test';
+  doc.setFillColor(11,47,107);doc.rect(0,0,W,28,'F');
+  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(15);
+  doc.text(String(cls.schoolName||'EduSend School'),14,12);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  doc.text(`${assessment.name||'Assessment'} • ${cls.term||''} ${cls.academicYear||''} • ${cls.name||'Class'}`,14,20);
+  doc.setTextColor(23,32,51);doc.setFont('helvetica','bold');doc.setFontSize(12);
+  doc.text(`Pupil: ${p.name||''}`,14,39);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  doc.text(`Sex: ${p.sex==='F'?'Female':p.sex==='M'?'Male':'—'}   |   Teacher: ${cls.teacherName||'—'}   |   Grading: ${isCBC?'CBC':'OBC'}`,14,46);
+  let y=56;
+  doc.setFillColor(238,244,255);doc.rect(14,y-6,W-28,9,'F');
+  doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(30,58,138);
+  doc.text('Subject',16,y);doc.text('Mark (%)',108,y);doc.text('Grade',132,y);doc.text('Remark',150,y);
+  y+=8;
+  let sum=0,entered=0,passed=0,checked=0;
+  doc.setFont('helvetica','normal');doc.setTextColor(23,32,51);
+  for(const s of subjects){
+    const raw=marks[`${assessment.id}:${p.id}:${s.id}`];
+    const absent=raw==='ABSENT';
+    const has=!absent&&raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(Number(raw));
+    if(absent||has)checked++;
+    let markTxt='—',gradeTxt='—',remTxt='PENDING';
+    if(absent){markTxt='ABSENT';remTxt='ABSENT / DID NOT WRITE';}
+    else if(has){const n=Number(raw);sum+=n;entered++;if(n>=40)passed++;const gr=adminGrade(isCBC,n);markTxt=String(n);gradeTxt=String(gr.g);remTxt=gr.r;}
+    doc.text(String(s.name||'').slice(0,40),16,y);
+    doc.text(markTxt,108,y);doc.text(gradeTxt,134,y);doc.text(remTxt,150,y);
+    doc.setDrawColor(219,228,239);doc.line(14,y+2.5,W-14,y+2.5);
+    y+=8;
+    if(y>240){doc.addPage();y=24;}
+  }
+  y+=4;
+  const avg=entered?(Math.round(sum/entered*10)/10):null;
+  const complete=subjects.length>0&&checked===subjects.length;
+  const status=!complete?'Incomplete':isPromo?(passed>=4?`PROCEED (${passed}/${subjects.length} passed)`:`REPEAT (${passed}/${subjects.length} passed)`):`${passed}/${subjects.length} subjects ≥40%`;
+  doc.setFillColor(244,247,251);doc.rect(14,y,W-28,16,'F');
+  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(11,47,107);
+  doc.text(`Average: ${avg!==null?avg+'%':'—'}`,18,y+10);
+  doc.text(`Status: ${status}`,80,y+10);
+  y+=26;
+  const comment=(p.comments&&p.comments[assessment.id])||p.classTeacherComment||'';
+  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(23,32,51);
+  doc.text('Class Teacher Comment:',14,y);
+  doc.setFont('helvetica','normal');doc.setFontSize(9.5);
+  const lines=doc.splitTextToSize(String(comment||'No comment recorded.'),W-28);
+  doc.text(lines,14,y+6);
+  doc.setFontSize(8);doc.setTextColor(100,116,139);
+  doc.text('Generated from EduSend Admin Portal',14,288);
+}
+let currentRec=null;
+
+window.viewPupilReport=pid=>{
+  if(!currentRec)return;
+  const db=currentRec.data||{},cls=(db.classes||[])[0]||{};
+  const assessment=(db.assessments||[]).find(a=>a.id===cls.activeAssessmentId)||(db.assessments||[])[0]||{};
+  const subjects=(db.subjects||[]).filter(s=>s.classId===cls.id&&s.active!==false);
+  const marks=db.marks||{},isCBC=cls.gradingSystem==='CBC';
+  const isPromo=String(cls.term||'').trim()==='Term 3'&&String(assessment.name||'').trim()==='End of Term Test';
+  const p=(db.pupils||[]).find(x=>x.id===pid);if(!p)return;
+  let sum=0,entered=0,passed=0,checked=0;
+  const rowsHtml=subjects.map(s=>{
+    const raw=marks[`${assessment.id}:${p.id}:${s.id}`];
+    const absent=raw==='ABSENT';
+    const has=!absent&&raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(Number(raw));
+    if(absent||has)checked++;
+    let mTxt='—',gTxt='—',rTxt='PENDING';
+    if(absent){mTxt='ABSENT';rTxt='ABSENT / DID NOT WRITE';}
+    else if(has){const n=Number(raw);sum+=n;entered++;if(n>=40)passed++;const gr=adminGrade(isCBC,n);mTxt=String(n)+'%';gTxt=String(gr.g);rTxt=gr.r;}
+    return `<tr><td>${esc(s.name)}</td><td>${mTxt}</td><td>${gTxt}</td><td>${rTxt}</td></tr>`;
+  }).join('');
+  const avg=entered?(Math.round(sum/entered*10)/10)+'%':'—';
+  const complete=subjects.length>0&&checked===subjects.length;
+  const status=!complete?'Incomplete':isPromo?(passed>=4?`PROCEED (${passed}/${subjects.length} passed)`:`REPEAT (${passed}/${subjects.length} passed)`):`${passed}/${subjects.length} ≥40%`;
+  const comment=(p.comments&&p.comments[assessment.id])||p.classTeacherComment||'No comment recorded.';
+  const wrap=document.createElement('div');
+  wrap.className='modal-bg';
+  wrap.innerHTML=`<div class="modal-card" style="max-width:600px;max-height:90vh;overflow-y:auto">
+    <div style="background:var(--navy);color:#fff;padding:12px 14px;border-radius:10px;margin-bottom:12px">
+      <div style="font-size:15px;font-weight:800">${esc(cls.schoolName||'EduSend School')}</div>
+      <div style="font-size:12px;opacity:.9">${esc(assessment.name||'Assessment')} • ${esc(cls.term||'')} ${esc(cls.academicYear||'')} • ${esc(cls.name||'Class')}</div>
+    </div>
+    <div style="margin-bottom:10px">
+      <div style="font-size:15px;font-weight:800;color:var(--navy)">${esc(p.name)}</div>
+      <div class="muted">Sex: ${p.sex==='F'?'Female':p.sex==='M'?'Male':'—'} • Teacher: ${esc(cls.teacherName||'—')} • Grading: ${isCBC?'CBC':'OBC'}</div>
+    </div>
+    <div class="table-wrap" style="margin-bottom:12px"><table>
+      <thead><tr><th>Subject</th><th>Mark</th><th>Grade</th><th>Remark</th></tr></thead>
+      <tbody>${rowsHtml||'<tr><td colspan="4" class="muted">No subjects recorded.</td></tr>'}</tbody>
+    </table></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;background:#f4f7fb;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px;font-weight:700;color:var(--navy)">
+      <span>Average: ${avg}</span>
+      <span>Status: ${status}</span>
+    </div>
+    <div style="margin-bottom:14px">
+      <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:4px">Class Teacher Comment</div>
+      <div style="font-size:13px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:8px 10px">${esc(comment)}</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn primary" onclick="downloadPupilPdf('${esc(p.id)}')">Download PDF</button>
+      <button type="button" class="btn wa" onclick="sendPupilReport('${esc(p.id)}')">Send Parent</button>
+      <button type="button" class="btn ghost" style="margin-left:auto" id="vrClose">Close</button>
+    </div>
+  </div>`;
+  document.body.appendChild(wrap);
+  wrap.querySelector('#vrClose').onclick=()=>wrap.remove();
+  wrap.onclick=e=>{if(e.target===wrap)wrap.remove();};
+};
+
+window.downloadPupilPdf=async pid=>{
+  if(!currentRec)return;
+  try{
+    const db=currentRec.data||{},cls=(db.classes||[])[0]||{};
+    const assessment=(db.assessments||[]).find(a=>a.id===cls.activeAssessmentId)||(db.assessments||[])[0]||{};
+    const subjects=(db.subjects||[]).filter(s=>s.classId===cls.id&&s.active!==false);
+    const p=(db.pupils||[]).find(x=>x.id===pid);if(!p)return;
+    const JsPDF=await ensureAdminPdf(),doc=new JsPDF({unit:'mm',format:'a4'});
+    drawAdminReportPage(doc,db,cls,assessment,subjects,p);
+    doc.save(`${slug(cls.name||'Class')}_${slug(p.name||'Pupil')}_${slug(assessment.name||'Report')}.pdf`);
+  }catch(e){alert('PDF error: '+e.message);}
+};
+window.sendPupilReport=async pid=>{
+  if(!currentRec)return;
+  try{
+    const db=currentRec.data||{},cls=(db.classes||[])[0]||{};
+    const assessment=(db.assessments||[]).find(a=>a.id===cls.activeAssessmentId)||(db.assessments||[])[0]||{};
+    const subjects=(db.subjects||[]).filter(s=>s.classId===cls.id&&s.active!==false);
+    const p=(db.pupils||[]).find(x=>x.id===pid);if(!p)return;
+    const JsPDF=await ensureAdminPdf(),doc=new JsPDF({unit:'mm',format:'a4'});
+    drawAdminReportPage(doc,db,cls,assessment,subjects,p);
+    const fname=`${slug(cls.name||'Class')}_${slug(p.name||'Pupil')}_${slug(assessment.name||'Report')}.pdf`;
+    const msg=`${cls.schoolName||'EduSend'} — ${assessment.name||'Report'}, ${cls.term||''} ${cls.academicYear||''} report for ${p.name}.`;
+    const blob=doc.output('blob');
+    const file=new File([blob],fname,{type:'application/pdf'});
+    if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
+      await navigator.share({files:[file],title:`${p.name} - Report Form`,text:msg});return;
+    }
+    doc.save(fname);
+    const phone=normZmPhone(p.parentPhone);
+    const wa=`https://wa.me/${phone}?text=${encodeURIComponent(msg+' The PDF report has been downloaded; please attach it here.')}`;
+    window.open(wa,'_blank','noopener');
+  }catch(e){if(e.name!=='AbortError')alert('Could not send report: '+e.message);}
+};
+window.downloadAllProcessedPdfs=async onlyDone=>{
+  if(!currentRec)return;
+  try{
+    const db=currentRec.data||{},cls=(db.classes||[])[0]||{};
+    const assessment=(db.assessments||[]).find(a=>a.id===cls.activeAssessmentId)||(db.assessments||[])[0]||{};
+    const subjects=(db.subjects||[]).filter(s=>s.classId===cls.id&&s.active!==false);
+    const marks=db.marks||{};
+    let pupils=(db.pupils||[]).filter(p=>p.classId===cls.id&&p.active!==false);
+    if(onlyDone){
+      pupils=pupils.filter(p=>subjects.length>0&&subjects.every(s=>{const raw=marks[`${assessment.id}:${p.id}:${s.id}`];return raw==='ABSENT'||(raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(Number(raw)));}));
+    }
+    if(!pupils.length){alert('No processed reports found yet for this class.');return;}
+    const JsPDF=await ensureAdminPdf(),doc=new JsPDF({unit:'mm',format:'a4'});
+    pupils.forEach((p,i)=>{if(i)doc.addPage();drawAdminReportPage(doc,db,cls,assessment,subjects,p);});
+    doc.save(`${slug(cls.name||'Class')}_${slug(assessment.name||'Reports')}_${onlyDone?'Processed':'All'}.pdf`);
+  }catch(e){alert('PDF error: '+e.message);}
+};
+
+window.deleteSnapshotCard=async (encodedSnapKey, classLabel, teacherLabel)=>{
+  const snapKey=decodeURIComponent(encodedSnapKey);
+  if(!snapKey){alert('Missing snapshot ID.');return;}
+  if(!confirm(`Remove "${classLabel}"${teacherLabel?' ('+teacherLabel+')':''} from the Admin portal? This only removes this card from Admin/Guidance reports.`))return;
+  try{
+    await api('/api/admin/snapshot?snapshotKey='+encodeURIComponent(snapKey),{method:'DELETE'});
+    loadDashboard();
+  }catch(err){alert('Could not delete: '+err.message);}
+};
+
+window.openWorkspace=async (encodedKey, encodedSnapKey='', expectedClass='')=>{
+  const key=decodeURIComponent(encodedKey);
+  const snapKey=encodedSnapKey?decodeURIComponent(encodedSnapKey):'';
+  app.innerHTML='<div class="card">Loading class report data…</div>';
+  try{
+    const q='key='+encodeURIComponent(key)+(snapKey?'&snapshotKey='+encodeURIComponent(snapKey):'');
+    const rec=await api('/api/admin/workspace?'+q);
+    rec._expectedClass=expectedClass;
+    renderWorkspace(rec);
+  }catch(err){
+    app.innerHTML=`<div class="card"><div class="err">${esc(err.message)}</div><button class="btn ghost" onclick="loadDashboard()">← Back</button></div>`;
+  }
+};
+
+function renderWorkspace(rec){
+  currentRec=rec;
+  const db=rec.data||{};
+  const cls=(db.classes||[])[0]||{};
+  const assessment=(db.assessments||[]).find(a=>a.id===cls.activeAssessmentId)||(db.assessments||[])[0]||{};
+  const subjects=(db.subjects||[]).filter(s=>s.classId===cls.id&&s.active!==false);
+  const pupils=(db.pupils||[]).filter(p=>p.classId===cls.id&&p.active!==false);
+  const marks=db.marks||{};
+  const isPromo=String(cls.term||'').trim()==='Term 3'&&String(assessment.name||'').trim()==='End of Term Test';
+  const ro=!session.canEdit;
+  const ek=encodeURIComponent(rec.device_workspace_key||rec.workspace_key);
+  const actualCls=String(cls.name||'').trim().toLowerCase();
+  const expCls=String(rec._expectedClass||'').trim().toLowerCase();
+  const mismatch=rec.usedFallback&&expCls&&actualCls!==expCls;
+
+  const headCols=subjects.map(s=>`<th>${esc(s.name)}</th>`).join('');
+  const bodyRows=pupils.map(p=>{
+    let checked=0,passed=0;
+    const cells=subjects.map(s=>{
+      const mk=`${assessment.id}:${p.id}:${s.id}`;
+      const raw=marks[mk];
+      const absent=raw==='ABSENT';
+      const has=!absent&&raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(Number(raw));
+      if(absent||has)checked++;
+      if(has&&Number(raw)>=40)passed++;
+      const val=absent?'ABSENT':has?String(raw):'';
+      return `<td><input class="mark-input" ${ro?'disabled':''} data-pid="${esc(p.id)}" data-sid="${esc(s.id)}" value="${esc(val)}" placeholder="—"></td>`;
+    }).join('');
+    const complete=subjects.length>0&&checked===subjects.length;
+    const badge=!complete?'<span class="pill pending">Incomplete</span>':isPromo?(passed>=4?`<span class="pill proceed">Proceed (${passed}/${subjects.length})</span>`:`<span class="pill repeat">Repeat (${passed}/${subjects.length})</span>`):`<span class="pill proceed">${passed}/${subjects.length} ≥40%</span>`;
+    const comment=(p.comments&&p.comments[assessment.id])||p.classTeacherComment||'';
+    return `<tr data-done="${complete?'1':'0'}">
+      <td><b>${esc(p.name)}</b><br><span class="muted">${esc(p.sex==='F'?'Female':p.sex==='M'?'Male':'—')}</span><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn primary" style="padding:4px 7px;font-size:11px" onclick="viewPupilReport('${esc(p.id)}')">View</button><button type="button" class="btn ghost" style="padding:4px 7px;font-size:11px" onclick="downloadPupilPdf('${esc(p.id)}')">PDF</button><button type="button" class="btn wa" style="padding:4px 7px;font-size:11px" onclick="sendPupilReport('${esc(p.id)}')">Send Parent</button></div></td>
+      ${cells}
+      <td>${badge}</td>
+      <td style="min-width:220px"><textarea rows="2" ${ro?'disabled':''} data-cpid="${esc(p.id)}" style="font-size:12px">${esc(comment)}</textarea>${ro?'':`<button class="btn ghost" style="padding:4px 8px;font-size:11px;margin-top:4px" data-save-c="${esc(p.id)}">Save comment</button>`}</td>
+    </tr>`;
+  }).join('');
+
+  app.innerHTML=`<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <div>
+        <h2 style="margin:0;color:var(--navy)">${esc(cls.name||'Class')} — ${esc(cls.schoolName||'')}</h2>
+        <div class="muted">${esc(cls.teacherName||'')} • ${esc(cls.term||'')} ${esc(cls.academicYear||'')} • ${esc(assessment.name||'')}</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost" onclick="loadDashboard()">← All Classes</button>
+        ${ro?'':`<button class="btn restore" onclick="restoreDataToPhone('${ek}','${esc(cls.name||'Class')}','${esc(cls.teacherName||'Teacher')}')">Restore Data</button>`}
+        <button class="btn ghost" onclick="downloadBackup('${ek}')">Download Backup</button>
+        <button class="btn ghost" onclick="downloadAllProcessedPdfs(true)">Download Processed PDFs</button>
+        <button class="btn wa" onclick="sendToTeacherWhatsApp('${ek}')">WhatsApp Teacher</button>
+        ${ro?'':`<button class="btn primary" id="saveMarksBtn">Save Mark Changes</button>`}
+      </div>
+    </div>
+    ${mismatch?`<div style="background:#fef2f2;color:#991b1b;border:1px solid #fecaca;padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:13px"><b>Note:</b> This older <b>${esc(rec._expectedClass)}</b> card shared the same test browser with another class before per-class backup was enabled, so the saved browser data currently shows <b>${esc(cls.name||'Untitled class')}</b>. You can remove old test cards with <b>Delete</b> on the Admin screen.</div>`:''}
+    ${ro?'<div class="muted" style="background:#fff7ed;border:1px solid #fed7aa;padding:8px 10px;border-radius:10px;margin-bottom:10px">Your account is <b>View only</b>. Ask the Owner if you need edit access.</div>':''}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px" id="wsFilter">
+      <button type="button" class="btn primary" style="padding:5px 11px;font-size:12px" data-wf="all">All Pupils (${pupils.length})</button>
+      <button type="button" class="btn ghost" style="padding:5px 11px;font-size:12px" data-wf="done">Processed (${pupils.filter(p=>subjects.length>0&&subjects.every(s=>{const raw=marks[`${assessment.id}:${p.id}:${s.id}`];return raw==='ABSENT'||(raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(Number(raw)));})).length})</button>
+      <button type="button" class="btn ghost" style="padding:5px 11px;font-size:12px" data-wf="pending">Incomplete</button>
+    </div>
+    <div id="wsMsg"></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Pupil</th>${headCols}<th>Status</th><th>Teacher Comment</th></tr></thead>
+      <tbody>${bodyRows}</tbody>
+    </table></div>
+  </div>`;
+
+  app.querySelectorAll('[data-wf]').forEach(btn=>{
+    btn.onclick=()=>{
+      const mode=btn.dataset.wf;
+      app.querySelectorAll('[data-wf]').forEach(b=>b.className=b===btn?'btn primary':'btn ghost');
+      app.querySelectorAll('tbody tr[data-done]').forEach(tr=>{
+        tr.style.display=mode==='all'?'':(mode==='done'&&tr.dataset.done==='1')||(mode==='pending'&&tr.dataset.done==='0')?'':'none';
+      });
+    };
+  });
+  if(!ro){
+    document.getElementById('saveMarksBtn').onclick=async()=>{
+      const msg=document.getElementById('wsMsg');
+      msg.innerHTML='<span class="muted">Saving marks…</span>';
+      const updates=[...app.querySelectorAll('.mark-input')].map(el=>({pupilId:el.dataset.pid,subjectId:el.dataset.sid,mark:el.value.trim()}));
+      try{
+        await api('/api/admin/workspace/marks',{method:'PUT',body:JSON.stringify({workspaceKey:rec.workspace_key,assessmentId:assessment.id,rows:updates})});
+        msg.innerHTML='<div class="ok">Saved! Class summary &amp; Proceed/Repeat counts updated in Supabase.</div>';
+      }catch(err){msg.innerHTML=`<div class="err">${esc(err.message)}</div>`;}
+    };
+    app.querySelectorAll('[data-save-c]').forEach(btn=>{
+      btn.onclick=async()=>{
+        const pid=btn.dataset.saveC;
+        const txt=app.querySelector(`[data-cpid="${CSS.escape(pid)}"]`).value;
+        const msg=document.getElementById('wsMsg');
+        try{
+          await api('/api/admin/workspace/comment',{method:'PUT',body:JSON.stringify({workspaceKey:rec.workspace_key,assessmentId:assessment.id,pupilId:pid,comment:txt})});
+          msg.innerHTML='<div class="ok">Comment saved.</div>';
+        }catch(err){msg.innerHTML=`<div class="err">${esc(err.message)}</div>`;}
+      };
+    });
+  }
+}
+
+async function renderGuidance(tabsHtml){
+  app.innerHTML=`${tabsHtml}<div class="card">Loading Guidance Team…</div>`;
+  try{
+    const r=await api('/api/admin/guidance-users');
+    const users=r.users||[];
+    app.innerHTML=`${tabsHtml}
+    <div class="card">
+      <h3 style="margin:0 0 10px;color:var(--navy)">Add or Update Guidance Team Member</h3>
+      <form id="gForm">
+        <div class="grid2">
+          <label>Name<input id="gName" required placeholder="e.g., Guidance Lead"></label>
+          <label>Email<input id="gEmail" type="email" required placeholder="guidance@school.zm"></label>
+          <label>Passcode<input id="gPass" type="text" placeholder="Required for new member"></label>
+          <label>Permission<select id="gEdit"><option value="false">View only</option><option value="true">Can edit &amp; correct reports</option></select></label>
+        </div>
+        <div id="gMsg"></div>
+        <button class="btn primary" type="submit">Save Member</button>
+      </form>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 10px;color:var(--navy)">Current Guidance Accounts</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Name</th><th>Email</th><th>Permission</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>${users.map(u=>`<tr>
+          <td><b>${esc(u.display_name)}</b></td>
+          <td>${esc(u.email)}</td>
+          <td>${u.can_edit?'Can edit':'View only'}</td>
+          <td>${u.active?'<span class="pill proceed">Active</span>':'<span class="pill repeat">Disabled</span>'}</td>
+          <td><button class="btn danger" style="padding:5px 9px;font-size:12px" onclick="delGuidance('${esc(u.id)}')">Remove</button></td>
+        </tr>`).join('')||'<tr><td colspan="5" class="muted">No Guidance Team accounts created yet.</td></tr>'}</tbody>
+      </table></div>
+    </div>`;
+    document.getElementById('gForm').onsubmit=async e=>{
+      e.preventDefault();
+      try{
+        await api('/api/admin/guidance-users',{method:'POST',body:JSON.stringify({displayName:document.getElementById('gName').value,email:document.getElementById('gEmail').value,passcode:document.getElementById('gPass').value,canEdit:document.getElementById('gEdit').value==='true',active:true})});
+        renderGuidance(tabsHtml);
+      }catch(err){document.getElementById('gMsg').innerHTML=`<div class="err">${esc(err.message)}</div>`;}
+    };
+  }catch(err){app.innerHTML=`${tabsHtml}<div class="card"><div class="err">${esc(err.message)}</div></div>`;}
+}
+
+window.delGuidance=async id=>{
+  if(!confirm('Remove this Guidance Team member?'))return;
+  await api('/api/admin/guidance-users/'+encodeURIComponent(id),{method:'DELETE'});
+  renderShell();
+};
+
+(async()=>{
+  if(!getToken()){renderLogin();return;}
+  try{
+    const r=await api('/api/admin/me');
+    session=r.user;
+    loadDashboard();
+  }catch{setToken('');renderLogin();}
+})();
+</script>
+</body>
+</html>
