@@ -249,6 +249,106 @@ function requireAdmin(cfg, request) {
   return payload;
 }
 
+const DEVICE_PREFIX = '__device__|';
+
+function cleanDeviceId(id) {
+  return String(id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+}
+
+function describeDevice(ua) {
+  const s = String(ua || '');
+  let os = 'Device';
+  if (/iPhone/i.test(s)) os = 'iPhone';
+  else if (/iPad/i.test(s)) os = 'iPad';
+  else if (/Android/i.test(s)) {
+    const m = s.match(/Android\s+([0-9.]+)(?:;\s*([^;\)]+))?/i);
+    const model = m && m[2] ? m[2].replace(/\s*Build\/.*$/i, '').trim() : '';
+    os = model ? `${model} (Android ${m[1]})` : (m ? `Android ${m[1]}` : 'Android');
+  } else if (/Windows/i.test(s)) os = 'Windows PC';
+  else if (/Mac OS X/i.test(s)) os = 'Mac';
+  let browser = 'Browser';
+  if (/Edg\//i.test(s)) browser = 'Edge';
+  else if (/SamsungBrowser\//i.test(s)) browser = 'Samsung Internet';
+  else if (/OPR\/|Opera/i.test(s)) browser = 'Opera';
+  else if (/Phoenix/i.test(s)) browser = 'Phoenix';
+  else if (/Firefox|FxiOS/i.test(s)) browser = 'Firefox';
+  else if (/Chrome|CriOS/i.test(s)) browser = 'Chrome';
+  else if (/Safari/i.test(s)) browser = 'Safari';
+  return `${os} • ${browser}`;
+}
+
+async function recordDeviceEvent(cfg, payload = {}, errorEntry = null) {
+  if (!cfg.sbOn) return false;
+  const deviceId = cleanDeviceId(payload.deviceId);
+  if (!deviceId) return false;
+  const key = DEVICE_PREFIX + deviceId;
+  const now = new Date().toISOString();
+  let existingData = {};
+  try {
+    const rows = await sbFetch(cfg, `edusend_workspaces?workspace_key=eq.${encodeURIComponent(key)}&select=data`);
+    const prev = Array.isArray(rows) ? rows[0] : null;
+    if (prev && prev.data && typeof prev.data === 'object') existingData = prev.data;
+  } catch (e) {}
+
+  const ua = String(payload.userAgent || existingData.userAgent || '').slice(0, 300);
+  const errors = Array.isArray(existingData.errors) ? existingData.errors.slice(0, 9) : [];
+  let lastError = existingData.lastError || null;
+  if (errorEntry && (errorEntry.reason || errorEntry.target)) {
+    const entry = {
+      at: now,
+      kind: String(errorEntry.kind || 'error').slice(0, 40),
+      target: String(errorEntry.target || '').slice(0, 220),
+      status: errorEntry.status != null ? Number(errorEntry.status) : null,
+      reason: String(errorEntry.reason || 'Unknown error').slice(0, 300),
+      ms: errorEntry.ms != null ? Number(errorEntry.ms) : null,
+      host: String(payload.host || '').slice(0, 120),
+      version: String(payload.version || '').slice(0, 24)
+    };
+    errors.unshift(entry);
+    lastError = entry;
+  }
+
+  const host = String(payload.host || existingData.host || '').slice(0, 120);
+  const version = String(payload.version || existingData.version || '').slice(0, 24);
+  const teacherName = String(payload.teacherName || existingData.teacherName || '').slice(0, 120);
+  const className = String(payload.className || existingData.className || '').slice(0, 120);
+  const data = {
+    deviceId,
+    deviceLabel: describeDevice(ua),
+    userAgent: ua,
+    version,
+    host,
+    online: payload.online !== undefined ? Boolean(payload.online) : existingData.online,
+    net: String(payload.net || existingData.net || '').slice(0, 80),
+    screen: String(payload.screen || existingData.screen || '').slice(0, 40),
+    language: String(payload.language || existingData.language || '').slice(0, 30),
+    teacherName,
+    className,
+    workspaceKey: String(payload.workspaceKey || existingData.workspaceKey || '').slice(0, 80),
+    firstSeen: existingData.firstSeen || now,
+    lastSeen: now,
+    lastError,
+    errors: errors.slice(0, 10)
+  };
+
+  await sbFetch(cfg, 'edusend_workspaces?on_conflict=workspace_key', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify([{
+      workspace_key: key,
+      school_name: host,
+      class_name: className,
+      teacher_name: teacherName,
+      term: version,
+      academic_year: '',
+      assessment_name: lastError ? 'ERROR' : 'OK',
+      data,
+      updated_at: now
+    }])
+  });
+  return true;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -325,6 +425,36 @@ export default {
             totalRepeat: snapshots.reduce((a, r) => a + r.repeat_count, 0)
           };
           return jsonResp(200, { snapshots, totals, supabaseEnabled: cfg.sbOn, user: admin, admin });
+        }
+        if (request.method === 'GET' && pathname === '/api/admin/devices') {
+          if (admin.role !== 'owner') return jsonResp(403, { error: 'Owner access required' });
+          const rows = cfg.sbOn ? await sbFetch(cfg, 'edusend_workspaces?workspace_key=like.__device__|*&select=workspace_key,school_name,class_name,teacher_name,term,assessment_name,data,updated_at&order=updated_at.desc') : [];
+          const devices = (Array.isArray(rows) ? rows : []).map(r => {
+            const d = (r && r.data && typeof r.data === 'object') ? r.data : {};
+            const errors = Array.isArray(d.errors) ? d.errors : [];
+            return {
+              deviceId: d.deviceId || String(r.workspace_key || '').replace(DEVICE_PREFIX, ''),
+              deviceLabel: d.deviceLabel || describeDevice(d.userAgent || ''),
+              userAgent: d.userAgent || '',
+              version: d.version || r.term || '',
+              host: d.host || r.school_name || '',
+              online: d.online !== false,
+              net: d.net || '',
+              screen: d.screen || '',
+              language: d.language || '',
+              teacherName: d.teacherName || r.teacher_name || '',
+              className: d.className || r.class_name || '',
+              firstSeen: d.firstSeen || r.updated_at || '',
+              lastSeen: d.lastSeen || r.updated_at || '',
+              lastError: d.lastError || errors[0] || null,
+              errors,
+              errorCount: errors.length
+            };
+          });
+          const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+          const active24h = devices.filter(d => { const t = Date.parse(d.lastSeen || ''); return !isNaN(t) && t >= dayAgo; }).length;
+          const failingCount = devices.filter(d => d.errorCount > 0 || d.lastError).length;
+          return jsonResp(200, { supabaseEnabled: cfg.sbOn, totalDevices: devices.length, active24h, failingCount, devices });
         }
         if (request.method === 'GET' && pathname === '/api/admin/workspace') {
           const wk = String(url.searchParams.get('workspaceKey') || url.searchParams.get('key') || '').trim();
@@ -433,6 +563,32 @@ export default {
       }
       if (request.method === 'GET' && pathname === '/api/backup') {
         return jsonResp(200, { appVersion: APP_VERSION, exportedAt: nowIso(), data: db }, extraHeaders);
+      }
+      if (request.method === 'POST' && pathname === '/api/device-ping') {
+        const b = await request.json().catch(() => ({}));
+        const cls = c.userClass(user.id);
+        const stored = await recordDeviceEvent(cfg, {
+          deviceId: b.deviceId, version: b.version || APP_VERSION,
+          host: request.headers.get('host') || url.host,
+          userAgent: b.userAgent || request.headers.get('user-agent') || '',
+          online: b.online, net: b.net, screen: b.screen, language: b.language,
+          teacherName: b.teacherName || cls?.teacherName || user?.name || '',
+          className: b.className || cls?.name || '', workspaceKey
+        }, null).catch(() => false);
+        return jsonResp(200, { ok: true, stored }, extraHeaders);
+      }
+      if (request.method === 'POST' && pathname === '/api/client-error') {
+        const b = await request.json().catch(() => ({}));
+        const cls = c.userClass(user.id);
+        const stored = await recordDeviceEvent(cfg, {
+          deviceId: b.deviceId, version: b.version || APP_VERSION,
+          host: request.headers.get('host') || url.host,
+          userAgent: b.userAgent || request.headers.get('user-agent') || '',
+          online: b.online, net: b.net, screen: b.screen, language: b.language,
+          teacherName: b.teacherName || cls?.teacherName || user?.name || '',
+          className: b.className || cls?.name || '', workspaceKey
+        }, { kind: b.kind, target: b.target, status: b.status, reason: b.reason, ms: b.ms }).catch(() => false);
+        return jsonResp(200, { ok: true, stored }, extraHeaders);
       }
       if (request.method === 'POST' && pathname === '/api/sync-snapshot') {
         const synced = await saveWorkspace(cfg, workspaceKey, db);
